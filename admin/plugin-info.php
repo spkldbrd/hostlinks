@@ -32,10 +32,18 @@ $zoom_version        = $zoom_installed ? Hostlinks_Zoom_Installer::installed_ver
 $zoom_latest         = Hostlinks_Zoom_Installer::latest_remote_version();
 $zoom_update_available = $zoom_latest && $zoom_version && version_compare( $zoom_latest, $zoom_version, '>' );
 
+// Surveys companion plugin status
+$surveys_installed      = Hostlinks_Surveys_Installer::is_installed();
+$surveys_active         = $surveys_installed && Hostlinks_Surveys_Installer::is_active();
+$surveys_version        = $surveys_installed ? Hostlinks_Surveys_Installer::installed_version() : null;
+$surveys_latest         = Hostlinks_Surveys_Installer::latest_remote_version();
+$surveys_update_available = $surveys_latest && $surveys_version && version_compare( $surveys_latest, $surveys_version, '>' );
+
 // Install result notices (from redirect after admin-post handlers)
-$hl_mktops_result = isset( $_GET['hl_mktops'] ) ? sanitize_key( $_GET['hl_mktops'] ) : '';
-$hl_cert_result   = isset( $_GET['hl_cert'] )   ? sanitize_key( $_GET['hl_cert'] )   : '';
-$hl_zoom_result   = isset( $_GET['hl_zoom'] )   ? sanitize_key( $_GET['hl_zoom'] )   : '';
+$hl_mktops_result  = isset( $_GET['hl_mktops'] ) ? sanitize_key( $_GET['hl_mktops'] ) : '';
+$hl_cert_result    = isset( $_GET['hl_cert'] )   ? sanitize_key( $_GET['hl_cert'] )   : '';
+$hl_zoom_result    = isset( $_GET['hl_zoom'] )   ? sanitize_key( $_GET['hl_zoom'] )   : '';
+$hl_surveys_result = isset( $_GET['hl_surveys'] ) ? sanitize_key( $_GET['hl_surveys'] ) : '';
 $install_notices  = array(
 	'installed'        => array( 'success', '' ), // message filled per-plugin below
 	'already_installed'=> array( 'info',    '' ),
@@ -57,6 +65,12 @@ $cert_notices = array(
 $zoom_notices = array(
 	'installed'         => array( 'success', 'Hostlinks Zoom installed successfully. You can now activate it on the Plugins page.' ),
 	'already_installed' => array( 'info',    'Hostlinks Zoom is already installed.' ),
+	'github_fail'       => array( 'error',   'Could not reach GitHub to fetch the latest release. Check your server\'s outbound connectivity.' ),
+	'install_fail'      => array( 'error',   'Installation failed. WordPress could not extract or save the plugin files. Check file permissions.' ),
+);
+$surveys_notices = array(
+	'installed'         => array( 'success', 'Hostlinks Surveys installed successfully. You can now activate it on the Plugins page.' ),
+	'already_installed' => array( 'info',    'Hostlinks Surveys is already installed.' ),
 	'github_fail'       => array( 'error',   'Could not reach GitHub to fetch the latest release. Check your server\'s outbound connectivity.' ),
 	'install_fail'      => array( 'error',   'Installation failed. WordPress could not extract or save the plugin files. Check file permissions.' ),
 );
@@ -360,6 +374,106 @@ $zoom_notices = array(
 		</a>
 		&nbsp;
 		<span style="color:#999;font-size:12px;">Hostlinks Zoom has its own GitHub updater once activated.</span>
+	</p>
+	<?php endif; ?>
+
+	<?php /* ── Companion Plugin: Surveys ──────────────────────────────── */ ?>
+	<h2 style="margin-top:2.5rem;">Companion Plugin — Surveys</h2>
+
+	<?php if ( $hl_surveys_result && isset( $surveys_notices[ $hl_surveys_result ] ) ) :
+		[ $notice_type, $notice_msg ] = $surveys_notices[ $hl_surveys_result ];
+		$notice_colors = array(
+			'success' => 'border:#00a32a;background:#f0f9f0;color:#0a4e22',
+			'info'    => 'border:#72aee6;background:#f0f5fb;color:#1d3557',
+			'error'   => 'border:#d63638;background:#fdf0f0;color:#6e2020',
+		);
+		$notice_style = $notice_colors[ $notice_type ] ?? '';
+	?>
+	<div style="<?php echo esc_attr( $notice_style ); ?>;border-left:4px solid;padding:10px 16px;margin-bottom:16px;border-radius:2px;">
+		<?php echo esc_html( $notice_msg ); ?>
+	</div>
+	<?php endif; ?>
+
+	<table class="widefat striped" style="max-width:680px;">
+		<tbody>
+			<tr>
+				<th style="width:200px;">Plugin Name</th>
+				<td>Hostlinks Surveys</td>
+			</tr>
+			<tr>
+				<th>Status</th>
+				<td>
+					<?php if ( $surveys_active ) : ?>
+						<span style="color:#00a32a;font-weight:600;">&#10003; Active</span>
+						<?php if ( $surveys_version ) : ?>
+							&nbsp;<span style="color:#666;">(v<?php echo esc_html( $surveys_version ); ?>)</span>
+						<?php endif; ?>
+					<?php elseif ( $surveys_installed ) : ?>
+						<span style="color:#996800;font-weight:600;">&#9888; Installed — not activated</span>
+						&nbsp;&nbsp;
+						<a href="<?php echo esc_url( Hostlinks_Surveys_Installer::activate_url() ); ?>"
+						   class="button button-small button-primary">Activate</a>
+					<?php else : ?>
+						<span style="color:#999;font-weight:600;">&#10007; Not installed</span>
+					<?php endif; ?>
+				</td>
+			</tr>
+			<tr>
+				<th>Installed Version</th>
+				<td>
+					<?php if ( $surveys_version ) : ?>
+						<strong><?php echo esc_html( $surveys_version ); ?></strong>
+					<?php else : ?>
+						<span style="color:#999;">—</span>
+					<?php endif; ?>
+				</td>
+			</tr>
+			<tr>
+				<th>Latest Version</th>
+				<td>
+					<?php if ( $surveys_latest ) : ?>
+						<strong><?php echo esc_html( $surveys_latest ); ?></strong>
+						<?php if ( $surveys_update_available ) : ?>
+							&nbsp;<span style="color:#d63638;font-weight:600;">&#9650; Update available</span>
+						<?php elseif ( $surveys_installed ) : ?>
+							&nbsp;<span style="color:#00a32a;font-weight:600;">&#10003; Up to date</span>
+						<?php endif; ?>
+					<?php else : ?>
+						<span style="color:#999;">Unable to reach GitHub — check server connectivity.</span>
+					<?php endif; ?>
+				</td>
+			</tr>
+			<tr>
+				<th>GitHub Repository</th>
+				<td>
+					<?php $surveys_repo_url = 'https://github.com/' . Hostlinks_Surveys_Installer::GITHUB_USER . '/' . Hostlinks_Surveys_Installer::GITHUB_REPO; ?>
+					<a href="<?php echo esc_url( $surveys_repo_url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $surveys_repo_url ); ?></a>
+				</td>
+			</tr>
+			<tr>
+				<th>Description</th>
+				<td>Creates a Feedback survey page for a past class and emails the link to active registrants.</td>
+			</tr>
+		</tbody>
+	</table>
+
+	<?php if ( ! $surveys_installed ) : ?>
+	<p style="margin-top:14px;">
+		<a href="<?php echo esc_url( Hostlinks_Surveys_Installer::install_url() ); ?>"
+		   class="button button-primary"
+		   onclick="return confirm('This will download and install the Hostlinks Surveys plugin from GitHub. Continue?');">
+			&#11015; Install Hostlinks Surveys Now
+		</a>
+		&nbsp;
+		<span style="color:#999;font-size:12px;">Downloads the latest release directly from GitHub.</span>
+	</p>
+	<?php elseif ( $surveys_update_available ) : ?>
+	<p style="margin-top:14px;">
+		<a href="<?php echo esc_url( admin_url( 'update-core.php' ) ); ?>" class="button button-primary" style="color:#fff;background:#d63638;border-color:#c32d2e;">
+			Go to Updates &rarr;
+		</a>
+		&nbsp;
+		<span style="color:#999;font-size:12px;">Hostlinks Surveys has its own GitHub updater once activated.</span>
 	</p>
 	<?php endif; ?>
 

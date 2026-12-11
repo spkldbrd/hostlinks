@@ -2,6 +2,13 @@
 
 ---
 
+## v2.11.66 — 2026-12-11
+
+### Surveys companion
+- Plugin Info can install and activate Hostlinks Surveys, the Feedback survey add-on.
+
+---
+
 ## v2.11.65 — 2026-11-24
 
 ### EmailCraft ingest window 360 → 730 days

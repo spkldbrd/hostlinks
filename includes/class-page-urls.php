@@ -68,6 +68,36 @@ class Hostlinks_Page_URLs {
 	}
 
 	/**
+	 * Marketing Ops event-detail page ([hmo_event_detail]).
+	 * Uses Marketing Ops → Page Links when that plugin is active, then the
+	 * same shortcode scan as get_roster(). Empty when the page cannot be found.
+	 */
+	public static function get_event_detail(): string {
+		if ( class_exists( 'HMO_Page_URLs', false ) ) {
+			$url = HMO_Page_URLs::get_event_detail();
+			if ( is_string( $url ) && $url !== '' ) {
+				return $url;
+			}
+		}
+		return self::resolve( 'event_detail', 'hmo_event_detail', '' );
+	}
+
+	/**
+	 * Host URL for one event: {event detail page}?event_id={eve_id}.
+	 * Empty when the detail page cannot be resolved or the id is missing.
+	 */
+	public static function host_url_for_event( int $eve_id ): string {
+		if ( $eve_id < 1 ) {
+			return '';
+		}
+		$base = self::get_event_detail();
+		if ( $base === '' ) {
+			return '';
+		}
+		return rtrim( $base, '/' ) . '/?event_id=' . $eve_id;
+	}
+
+	/**
 	 * Certificate Generator page URL (page containing [hostlinks_certificate_generator]), or ''.
 	 */
 	public static function get_certificate_hub(): string {

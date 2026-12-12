@@ -80,11 +80,17 @@ if ( isset( $_POST['deleteentire'] ) ) {
 					$hide_ids         = isset( $_POST['eve_public_hide_ids'] ) ? (array) $_POST['eve_public_hide_ids'] : array();
 					$eve_public_hide  = in_array( (string) $user, $hide_ids ) ? 1 : 0;
 					$eve_instructor   = intval( $_POST['eve_instructor'][ $key ] );
-					// Auto-fill blank roster URL on update if roster page is configured.
+					// Auto-fill blank roster and host URLs when those pages are configured.
 					if ( ! $eve_roster_url ) {
 						$roster_base = Hostlinks_Page_URLs::get_roster();
 						if ( $roster_base ) {
 							$eve_roster_url = rtrim( $roster_base, '/' ) . '/?eve_id=' . $userid;
+						}
+					}
+					if ( ! $eve_host_url ) {
+						$auto_host = Hostlinks_Page_URLs::host_url_for_event( (int) $userid );
+						if ( $auto_host !== '' ) {
+							$eve_host_url = $auto_host;
 						}
 					}
 					$wpdb->update(

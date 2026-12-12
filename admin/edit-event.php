@@ -336,13 +336,22 @@ if ( $mode !== 'edit' && isset( $_POST['hl_add_event_submit'] ) ) {
 		_hl_event_form_redirect( $back );
 	}
 
-	// Auto-populate eve_roster_url if left blank.
+	// Auto-populate eve_roster_url and eve_host_url if left blank.
+	$auto_urls = array();
 	if ( ! $eve_roster_url && $new_eve_id ) {
 		$roster_base = Hostlinks_Page_URLs::get_roster();
 		if ( $roster_base ) {
-			$auto_roster_url = rtrim( $roster_base, '/' ) . '/?eve_id=' . $new_eve_id;
-			$wpdb->update( $table, array( 'eve_roster_url' => $auto_roster_url ), array( 'eve_id' => $new_eve_id ), array( '%s' ), array( '%d' ) );
+			$auto_urls['eve_roster_url'] = rtrim( $roster_base, '/' ) . '/?eve_id=' . $new_eve_id;
 		}
+	}
+	if ( ! $eve_host_url && $new_eve_id ) {
+		$auto_host = Hostlinks_Page_URLs::host_url_for_event( $new_eve_id );
+		if ( $auto_host !== '' ) {
+			$auto_urls['eve_host_url'] = $auto_host;
+		}
+	}
+	if ( $auto_urls ) {
+		$wpdb->update( $table, $auto_urls, array( 'eve_id' => $new_eve_id ) );
 	}
 
 	// Remove from CVENT transient cache so it disappears from the new-events list.
@@ -643,6 +652,7 @@ if ( $mode === 'edit' ) {
 	$ev['eve_free']          = 0;
 	$ev['eve_status']        = 1;
 	$ev['eve_roster_url']    = '';
+	$ev['eve_host_url']      = '';
 	$ev['cvent_event_id']    = '';
 	$ev['cvent_event_title'] = '';
 	$ev['cvent_event_start_utc'] = null;
@@ -1050,6 +1060,7 @@ $us_states = [ 'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL',
 				<td style="padding:8px 12px;">
 					<input type="url" name="eve_host_url" value="<?php echo esc_attr( $ev['eve_host_url'] ?? '' ); ?>"
 						class="large-text" placeholder="https://" />
+					<br><small style="color:#888;">Leave blank to auto-populate with the Marketing Ops event page URL plus this event's ID.</small>
 				</td>
 			</tr>
 			<tr>

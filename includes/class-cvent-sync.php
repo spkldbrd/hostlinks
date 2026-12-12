@@ -556,6 +556,13 @@ class Hostlinks_CVENT_Sync {
 					$bootstrap_fmt[]                  = '%s';
 				}
 			}
+			if ( empty( $row['eve_host_url'] ) ) {
+				$auto_host = Hostlinks_Page_URLs::host_url_for_event( (int) $eve_id );
+				if ( $auto_host !== '' ) {
+					$bootstrap_data['eve_host_url'] = $auto_host;
+					$bootstrap_fmt[]                = '%s';
+				}
+			}
 			$host_fields = self::host_name_update_fields( $row, $best );
 			foreach ( $host_fields as $col => $val ) {
 				$bootstrap_data[ $col ] = $val;
@@ -863,6 +870,13 @@ class Hostlinks_CVENT_Sync {
 				$link_fmt[]                  = '%s';
 			}
 		}
+		if ( empty( $row['eve_host_url'] ?? '' ) ) {
+			$auto_host = Hostlinks_Page_URLs::host_url_for_event( (int) $eve_id );
+			if ( $auto_host !== '' ) {
+				$link_data['eve_host_url'] = $auto_host;
+				$link_fmt[]                = '%s';
+			}
+		}
 
 		$host_fields = self::host_name_update_fields( $row ? $row : array(), $cvent_event );
 		foreach ( $host_fields as $col => $val ) {
@@ -988,6 +1002,13 @@ class Hostlinks_CVENT_Sync {
 				if ( $roster_base ) {
 					$data['eve_roster_url'] = rtrim( $roster_base, '/' ) . '/?eve_id=' . $eve_id;
 					$fmt[]                  = '%s';
+				}
+			}
+			if ( empty( $row['eve_host_url'] ) ) {
+				$auto_host = Hostlinks_Page_URLs::host_url_for_event( (int) $eve_id );
+				if ( $auto_host !== '' ) {
+					$data['eve_host_url'] = $auto_host;
+					$fmt[]                = '%s';
 				}
 			}
 
@@ -1270,6 +1291,13 @@ class Hostlinks_CVENT_Sync {
 			if ( $roster_base ) {
 				$update_data['eve_roster_url'] = rtrim( $roster_base, '/' ) . '/?eve_id=' . $eve_id;
 				$update_format[]              = '%s';
+			}
+		}
+		if ( empty( $row['eve_host_url'] ) ) {
+			$auto_host = Hostlinks_Page_URLs::host_url_for_event( (int) $eve_id );
+			if ( $auto_host !== '' ) {
+				$update_data['eve_host_url'] = $auto_host;
+				$update_format[]             = '%s';
 			}
 		}
 		$wpdb->update(

@@ -2,6 +2,13 @@
 
 ---
 
+## v2.11.67 — 2026-12-11
+
+### Host URL auto-fill
+- A blank Host URL is filled with the Marketing Ops event-detail page plus `?event_id={eve_id}` on create, bulk save, link save, and CVENT sync. A value already entered is left as-is. Web / Sign-in URL is unchanged.
+
+---
+
 ## v2.11.66 — 2026-12-11
 
 ### Surveys companion

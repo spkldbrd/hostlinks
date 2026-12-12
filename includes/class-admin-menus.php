@@ -59,10 +59,18 @@ class Hostlinks_Admin_Menus {
 		}
 		$ignore_json = $ignore ? wp_json_encode( $ignore ) : '';
 
-		if ( ! $roster && class_exists( 'Hostlinks_Page_URLs' ) ) {
-			$roster_base = Hostlinks_Page_URLs::get_roster();
-			if ( $roster_base ) {
-				$roster = rtrim( $roster_base, '/' ) . '/?eve_id=' . $eve_id;
+		if ( class_exists( 'Hostlinks_Page_URLs' ) ) {
+			if ( ! $roster ) {
+				$roster_base = Hostlinks_Page_URLs::get_roster();
+				if ( $roster_base ) {
+					$roster = rtrim( $roster_base, '/' ) . '/?eve_id=' . $eve_id;
+				}
+			}
+			if ( ! $host ) {
+				$auto_host = Hostlinks_Page_URLs::host_url_for_event( $eve_id );
+				if ( $auto_host !== '' ) {
+					$host = $auto_host;
+				}
 			}
 		}
 

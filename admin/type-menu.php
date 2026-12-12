@@ -215,6 +215,4 @@ function alphabetssonly(e) {
 <style type="text/css">
 th.manage-column{padding-bottom:0px!important;padding-top:10px!important;vertical-align:middle!important;}
 .updpocode,.anewpostcode{background-color:#e0e0e0;padding:20px;width:49%;}
-.TFtable tr:nth-child(odd){background:#f9f9f9;}
-.TFtable tr:nth-child(even){background:#ededed;}
 </style>

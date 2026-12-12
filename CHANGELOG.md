@@ -2,6 +2,14 @@
 
 ---
 
+## v2.11.70 — 2026-12-11
+
+### Settings contrast
+- Settings tabs and action buttons use dark text and a visible border on the white card. Add actions use the solid blue button.
+- Settings tables use a gray header and a light row stripe. The old dark gray zebra striping is gone.
+
+---
+
 ## v2.11.69 — 2026-12-11
 
 ### Settings width

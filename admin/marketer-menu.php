@@ -332,7 +332,5 @@ document.addEventListener('DOMContentLoaded', function() {
 <style type="text/css">
 th.manage-column{padding-bottom:0px!important;padding-top:10px!important;vertical-align:middle!important;}
 .updpocode,.anewpostcode{background-color:#e0e0e0;padding:20px;width:49%;}
-.TFtable tr:nth-child(odd){background:#f9f9f9;}
-.TFtable tr:nth-child(even){background:#ededed;}
 .TFtable .button-link{background:none;border:none;padding:0;cursor:pointer;font-size:13px;}
 </style>

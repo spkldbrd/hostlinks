@@ -35,7 +35,7 @@ if ( ! array_key_exists( $current_tab, $valid_tabs ) ) {
 
 $base_url = admin_url( 'admin.php?page=hostlinks-settings' );
 ?>
-<div class="wrap hl-events-wrap hl-admin-page">
+<div class="wrap hl-events-wrap hl-admin-page hl-settings-page">
 <div class="hl-events-card">
 	<div class="hl-events-head">
 		<div>

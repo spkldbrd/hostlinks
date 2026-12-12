@@ -100,7 +100,16 @@
 	border-radius: 16px;
 	padding: 20px 24px 28px;
 	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-	max-width: 1100px;
+}
+
+/* Settings fills the admin column. Do not cap it at a fixed pixel width. */
+.hl-settings-page .hl-events-card {
+	width: 100%;
+	max-width: none;
+}
+
+.hl-settings-page .hl-settings-tab-content :where(form, table, .widefat, p, ol, ul, pre, div) {
+	max-width: none !important;
 }
 
 .hl-admin-page .hl-events-title {

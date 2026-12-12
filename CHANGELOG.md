@@ -2,6 +2,13 @@
 
 ---
 
+## v2.11.69 — 2026-12-11
+
+### Settings width
+- Settings uses the full admin width on a wide screen. The card and tab content are no longer capped at a fixed pixel width.
+
+---
+
 ## v2.11.68 — 2026-12-11
 
 ### Settings and Plugin Info

@@ -2,6 +2,14 @@
 
 ---
 
+## v2.11.68 — 2026-12-11
+
+### Settings and Plugin Info
+- Both pages use the Events list card layout.
+- GWU Event Pages has an “Already installed on the main site” check. When it is on, the download-latest prompt is hidden.
+
+---
+
 ## v2.11.67 — 2026-12-11
 
 ### Host URL auto-fill

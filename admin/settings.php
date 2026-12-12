@@ -35,10 +35,16 @@ if ( ! array_key_exists( $current_tab, $valid_tabs ) ) {
 
 $base_url = admin_url( 'admin.php?page=hostlinks-settings' );
 ?>
-<div class="wrap">
-<h1>Hostlinks — Settings</h1>
+<div class="wrap hl-events-wrap hl-admin-page">
+<div class="hl-events-card">
+	<div class="hl-events-head">
+		<div>
+			<h1 class="hl-events-title">Settings</h1>
+			<p class="hl-events-sub">Hostlinks configuration</p>
+		</div>
+	</div>
 
-<nav class="nav-tab-wrapper" style="margin-bottom:0;">
+<nav class="nav-tab-wrapper">
 	<?php foreach ( $valid_tabs as $slug => $label ) :
 		$url    = add_query_arg( 'tab', $slug, $base_url );
 		$active = ( $slug === $current_tab ) ? ' nav-tab-active' : '';
@@ -48,7 +54,7 @@ $base_url = admin_url( 'admin.php?page=hostlinks-settings' );
 	<?php endforeach; ?>
 </nav>
 
-<div class="hl-settings-tab-content" style="border:1px solid #c3c4c7;border-top:none;background:#fff;padding:20px 20px 24px;">
+<div class="hl-settings-tab-content">
 
 <?php
 $hl_embedded = true;
@@ -103,4 +109,5 @@ switch ( $current_tab ) {
 ?>
 
 </div><!-- .hl-settings-tab-content -->
+</div><!-- .hl-events-card -->
 </div><!-- .wrap -->

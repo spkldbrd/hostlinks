@@ -74,9 +74,21 @@ $surveys_notices = array(
 	'github_fail'       => array( 'error',   'Could not reach GitHub to fetch the latest release. Check your server\'s outbound connectivity.' ),
 	'install_fail'      => array( 'error',   'Installation failed. WordPress could not extract or save the plugin files. Check file permissions.' ),
 );
+
+if ( isset( $_POST['hostlinks_save_gwu_flag'] ) && current_user_can( 'manage_options' ) ) {
+	check_admin_referer( 'hostlinks_gwu_installed' );
+	update_option( 'hostlinks_gwu_event_pages_on_main', empty( $_POST['gwu_on_main'] ) ? '0' : '1', false );
+}
+$gwu_on_main = get_option( 'hostlinks_gwu_event_pages_on_main' ) === '1';
 ?>
-<div class="wrap">
-	<h1>Hostlinks — Plugin Info</h1>
+<div class="wrap hl-events-wrap hl-admin-page">
+<div class="hl-events-card">
+	<div class="hl-events-head">
+		<div>
+			<h1 class="hl-events-title">Plugin Info</h1>
+			<p class="hl-events-sub">Hostlinks <?php echo esc_html( $current_version ); ?><?php echo $update_available ? ' — update available' : ' — up to date'; ?></p>
+		</div>
+	</div>
 
 	<table class="widefat striped" style="max-width:680px;margin-top:20px;">
 		<tbody>
@@ -478,8 +490,8 @@ $surveys_notices = array(
 	<?php endif; ?>
 
 	<?php /* ── Related Plugin: GWU Event Pages ───────────────────────── */ ?>
-	<h2 style="margin-top:2.5rem;">Related Plugin — GWU Event Pages</h2>
-	<table class="widefat striped" style="max-width:680px;">
+	<h2>Related Plugin — GWU Event Pages</h2>
+	<table class="widefat striped">
 		<tbody>
 			<tr>
 				<th style="width:200px;">Plugin Name</th>
@@ -487,19 +499,33 @@ $surveys_notices = array(
 			</tr>
 			<tr>
 				<th>Description</th>
-				<td>Standalone event pages plugin for a separate WordPress install.</td>
+				<td>Standalone event pages plugin for the main grantwritingusa.com site.</td>
 			</tr>
 			<tr>
 				<th>GitHub Repository</th>
 				<td><a href="https://github.com/spkldbrd/gwu-event-pages" target="_blank" rel="noopener">https://github.com/spkldbrd/gwu-event-pages</a></td>
 			</tr>
 			<tr>
-				<th>Download</th>
+				<th>Main site</th>
 				<td>
-					<a href="https://github.com/spkldbrd/gwu-event-pages/releases/latest" target="_blank" rel="noopener" class="button button-secondary">
-						&#11015; Download Latest Release
-					</a>
-					<span style="color:#999;font-size:12px;margin-left:8px;">Opens GitHub — download the zip and install manually on the target site.</span>
+					<form method="post" class="hl-gwu-installed">
+						<?php wp_nonce_field( 'hostlinks_gwu_installed' ); ?>
+						<input type="hidden" name="hostlinks_save_gwu_flag" value="1">
+						<label>
+							<input type="checkbox" name="gwu_on_main" value="1" <?php checked( $gwu_on_main ); ?> onchange="this.form.submit();">
+							Already installed on the main site
+						</label>
+					</form>
+					<?php if ( $gwu_on_main ) : ?>
+						<p class="hl-gwu-installed-note">Download prompt is off. Uncheck if you still need the latest zip.</p>
+					<?php else : ?>
+						<p class="hl-gwu-download">
+							<a href="https://github.com/spkldbrd/gwu-event-pages/releases/latest" target="_blank" rel="noopener" class="button button-secondary">
+								&#11015; Download Latest Release
+							</a>
+							<span>Opens GitHub — download the zip and install it on grantwritingusa.com.</span>
+						</p>
+					<?php endif; ?>
 				</td>
 			</tr>
 		</tbody>
@@ -604,4 +630,5 @@ $surveys_notices = array(
 		<li>Page URL overrides for the nav buttons (Upcoming Events, Past Events, Reports) are configured under <strong>Hostlinks → Settings → General</strong>.</li>
 	</ul>
 
-</div>
+</div><!-- .hl-events-card -->
+</div><!-- .wrap -->

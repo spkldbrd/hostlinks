@@ -88,3 +88,135 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Settings and Plugin Info — same card as the Events list */
+.hl-admin-page.hl-events-wrap {
+	margin-top: 10px;
+}
+
+.hl-admin-page .hl-events-card {
+	background: #fff;
+	border: 1px solid #e5e7eb;
+	border-radius: 16px;
+	padding: 20px 24px 28px;
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+	max-width: 1100px;
+}
+
+.hl-admin-page .hl-events-title {
+	margin: 0;
+	padding: 0;
+	font-size: 26px;
+	line-height: 1.2;
+	font-weight: 700;
+	color: #111827;
+}
+
+.hl-admin-page .hl-events-sub {
+	margin: 4px 0 0;
+	color: #6b7280;
+	font-size: 13px;
+}
+
+.hl-admin-page .hl-events-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+.hl-admin-page .nav-tab-wrapper {
+	border: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 18px;
+	padding: 0;
+}
+
+.hl-admin-page .nav-tab {
+	margin: 0;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	background: #f9fafb;
+	color: #374151;
+	padding: 6px 12px;
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.hl-admin-page .nav-tab:hover,
+.hl-admin-page .nav-tab:focus {
+	background: #f3f4f6;
+	color: #111827;
+}
+
+.hl-admin-page .nav-tab-active,
+.hl-admin-page .nav-tab-active:hover,
+.hl-admin-page .nav-tab-active:focus {
+	background: #1d4ed8;
+	border-color: #1d4ed8;
+	color: #fff;
+}
+
+.hl-admin-page .hl-settings-tab-content {
+	border: 0;
+	background: transparent;
+	padding: 0;
+}
+
+.hl-admin-page h2 {
+	margin: 28px 0 12px;
+	font-size: 16px;
+	font-weight: 700;
+	color: #111827;
+}
+
+.hl-admin-page .widefat {
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	overflow: hidden;
+	box-shadow: none;
+	background: #fff;
+	max-width: 100%;
+}
+
+.hl-admin-page .widefat th {
+	color: #6b7280;
+	font-weight: 600;
+	background: #fff;
+}
+
+.hl-admin-page .widefat td,
+.hl-admin-page .widefat th {
+	border-color: #f3f4f6;
+}
+
+.hl-admin-page .form-table th {
+	color: #374151;
+	font-weight: 600;
+}
+
+.hl-gwu-installed {
+	margin: 0;
+}
+
+.hl-gwu-installed label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 600;
+	color: #111827;
+}
+
+.hl-gwu-installed-note,
+.hl-gwu-download {
+	margin: 8px 0 0;
+	color: #6b7280;
+	font-size: 12px;
+}
+
+.hl-gwu-download span {
+	margin-left: 8px;
+}

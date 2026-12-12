@@ -2,6 +2,13 @@
 
 ---
 
+## v2.11.71 — 2026-12-11
+
+### Settings width
+- Settings stays inside the admin column. The card no longer spills past the right edge and the page no longer scrolls sideways.
+
+---
+
 ## v2.11.70 — 2026-12-11
 
 ### Settings contrast

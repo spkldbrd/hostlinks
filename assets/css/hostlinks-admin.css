@@ -102,14 +102,24 @@
 	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 
-/* Settings fills the admin column. Do not cap it at a fixed pixel width. */
-.hl-settings-page .hl-events-card {
-	width: 100%;
-	max-width: none;
+/* Fill the admin column. width:100% plus padding overflows and scrolls the page sideways. */
+.hl-settings-page.hl-events-wrap,
+.hl-settings-page .hl-events-card,
+.hl-settings-page .hl-settings-tab-content {
+	box-sizing: border-box;
+	max-width: 100%;
+	min-width: 0;
 }
 
 .hl-settings-page .hl-settings-tab-content :where(form, table, .widefat, p, ol, ul, pre, div) {
-	max-width: none !important;
+	box-sizing: border-box;
+	max-width: 100% !important;
+}
+
+.hl-settings-page pre {
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 .hl-admin-page .hl-events-title {
@@ -193,7 +203,9 @@
 	overflow: hidden;
 	box-shadow: none;
 	background: #fff;
+	width: 100%;
 	max-width: 100%;
+	box-sizing: border-box;
 	border-collapse: separate;
 	border-spacing: 0;
 }

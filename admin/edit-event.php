@@ -421,6 +421,13 @@ if ( $mode === 'edit' && isset( $_POST['hl_edit_full_event'] ) ) {
 	$eve_web_url     = esc_url_raw( trim( $_POST['eve_web_url']     ?? '' ) );
 	$eve_email_url   = esc_url_raw( trim( $_POST['eve_email_url']   ?? '' ) );
 
+	if ( ! $eve_host_url && $eve_id ) {
+		$auto_host = Hostlinks_Page_URLs::host_url_for_event( (int) $eve_id );
+		if ( $auto_host !== '' ) {
+			$eve_host_url = $auto_host;
+		}
+	}
+
 	// Shipping
 	$ship_workbooks_raw = trim( $_POST['ship_workbooks'] ?? '' );
 	$has_shipping       = isset( $_POST['hl_add_shipping'] );
@@ -1058,9 +1065,25 @@ $us_states = [ 'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL',
 			<tr>
 				<th style="width:140px;padding:8px 12px;">Host URL</th>
 				<td style="padding:8px 12px;">
-					<input type="url" name="eve_host_url" value="<?php echo esc_attr( $ev['eve_host_url'] ?? '' ); ?>"
+					<?php
+					$hl_host_auto = ( $mode === 'edit' && $eve_id ) ? Hostlinks_Page_URLs::host_url_for_event( (int) $eve_id ) : '';
+					?>
+					<input type="url" name="eve_host_url" id="hl-host-url" value="<?php echo esc_attr( $ev['eve_host_url'] ?? '' ); ?>"
 						class="large-text" placeholder="https://" />
+					<?php if ( $mode === 'edit' ) : ?>
+						<button type="button" class="button" id="hl-host-url-autogen" <?php disabled( $hl_host_auto === '' ); ?>>Auto-generate</button>
+					<?php endif; ?>
 					<br><small style="color:#888;">Leave blank to auto-populate with the Marketing Ops event page URL plus this event's ID.</small>
+					<?php if ( $mode === 'edit' && $hl_host_auto === '' ) : ?>
+						<br><small style="color:#d63638;">Marketing Ops event page was not found, so Auto-generate has no URL to use.</small>
+					<?php endif; ?>
+					<?php if ( $hl_host_auto !== '' ) : ?>
+					<script>
+					document.getElementById('hl-host-url-autogen').addEventListener('click', function () {
+						document.getElementById('hl-host-url').value = <?php echo wp_json_encode( $hl_host_auto ); ?>;
+					});
+					</script>
+					<?php endif; ?>
 				</td>
 			</tr>
 			<tr>

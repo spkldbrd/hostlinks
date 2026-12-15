@@ -98,6 +98,109 @@ class Hostlinks_Page_URLs {
 	}
 
 	/**
+	 * Future events (start date today or later, not deleted) and whether each
+	 * Host URL already matches the Marketing Ops event page.
+	 *
+	 * @return array{ok:bool,message:string,base:string,total:int,needs_update:int,unchanged:int,updated:int}
+	 */
+	public static function future_host_url_status(): array {
+		global $wpdb;
+
+		$empty = array(
+			'ok'           => false,
+			'message'      => '',
+			'base'         => '',
+			'total'        => 0,
+			'needs_update' => 0,
+			'unchanged'    => 0,
+			'updated'      => 0,
+		);
+
+		$base = self::get_event_detail();
+		if ( $base === '' ) {
+			$empty['message'] = 'The Marketing Ops event page was not found, so Host URLs cannot be generated.';
+			return $empty;
+		}
+
+		$base  = rtrim( $base, '/' );
+		$today = wp_date( 'Y-m-d' );
+		$table = $wpdb->prefix . 'event_details_list';
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT eve_id, eve_host_url FROM `{$table}` WHERE eve_start >= %s AND eve_status <> 2",
+				$today
+			),
+			ARRAY_A
+		);
+
+		$needs    = 0;
+		$same     = 0;
+		$pending  = array();
+		foreach ( (array) $rows as $row ) {
+			$url = $base . '/?event_id=' . (int) $row['eve_id'];
+			if ( (string) ( $row['eve_host_url'] ?? '' ) === $url ) {
+				$same++;
+				continue;
+			}
+			$needs++;
+			$pending[] = array(
+				'id'  => (int) $row['eve_id'],
+				'url' => $url,
+			);
+		}
+
+		return array(
+			'ok'           => true,
+			'message'      => '',
+			'base'         => $base,
+			'total'        => count( (array) $rows ),
+			'needs_update' => $needs,
+			'unchanged'    => $same,
+			'updated'      => 0,
+			'pending'      => $pending,
+		);
+	}
+
+	/**
+	 * Overwrite Host URL on future events with the Marketing Ops event page URL.
+	 * Does not change Web / Sign-in URL. Past and deleted events are left as they are.
+	 *
+	 * @return array{ok:bool,message:string,base:string,total:int,needs_update:int,unchanged:int,updated:int}
+	 */
+	public static function replace_future_host_urls(): array {
+		$status = self::future_host_url_status();
+		if ( ! $status['ok'] ) {
+			return $status;
+		}
+
+		global $wpdb;
+		$table   = $wpdb->prefix . 'event_details_list';
+		$updated = 0;
+		foreach ( $status['pending'] as $row ) {
+			$ok = $wpdb->update(
+				$table,
+				array( 'eve_host_url' => $row['url'] ),
+				array( 'eve_id' => $row['id'] ),
+				array( '%s' ),
+				array( '%d' )
+			);
+			if ( false !== $ok ) {
+				$updated++;
+			}
+		}
+
+		$status['updated']      = $updated;
+		$status['needs_update'] = 0;
+		unset( $status['pending'] );
+
+		if ( $updated > 0 && class_exists( 'HMO_REST', false ) && is_callable( array( 'HMO_REST', 'flush_public_events_cache' ) ) ) {
+			HMO_REST::flush_public_events_cache();
+		}
+
+		return $status;
+	}
+
+	/**
 	 * Certificate Generator page URL (page containing [hostlinks_certificate_generator]), or ''.
 	 */
 	public static function get_certificate_hub(): string {

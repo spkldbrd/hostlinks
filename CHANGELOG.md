@@ -2,6 +2,14 @@
 
 ---
 
+## v2.11.72 — 2026-12-15
+
+### Host URL
+- Editing an event and clearing Host URL fills it with the Marketing Ops event page plus that event's ID. Auto-generate on the edit form fills the field before save.
+- Settings → General can replace Host URLs on events that start today or later. Past events, deleted events, and Web / Sign-in URL are left as they are.
+
+---
+
 ## v2.11.71 — 2026-12-11
 
 ### Settings width

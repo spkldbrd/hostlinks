@@ -45,6 +45,24 @@ if ( isset( $_POST['hostlinks_clear_url_cache'] ) ) {
 	$page_url_notice = '<div class="notice notice-success is-dismissible"><p>URL cache cleared — auto-detection will re-run on the next frontend page load.</p></div>';
 }
 
+$host_url_notice = '';
+if ( isset( $_POST['hostlinks_replace_future_host_urls'] ) ) {
+	check_admin_referer( 'hostlinks_replace_future_host_urls' );
+	if ( empty( $_POST['hostlinks_replace_future_host_urls_confirm'] ) ) {
+		$host_url_notice = '<div class="notice notice-error is-dismissible"><p>Check the box to confirm before replacing Host URLs.</p></div>';
+	} else {
+		$result = Hostlinks_Page_URLs::replace_future_host_urls();
+		if ( ! $result['ok'] ) {
+			$host_url_notice = '<div class="notice notice-error is-dismissible"><p>' . esc_html( $result['message'] ) . '</p></div>';
+		} else {
+			$host_url_notice = '<div class="notice notice-success is-dismissible"><p>Updated '
+				. (int) $result['updated'] . ' future event'
+				. ( 1 === (int) $result['updated'] ? '' : 's' )
+				. '. ' . (int) $result['unchanged'] . ' already had the Marketing Ops link.</p></div>';
+		}
+	}
+}
+
 $det       = Hostlinks_Page_URLs::detection_status();
 $overrides = Hostlinks_Page_URLs::get_overrides();
 
@@ -215,3 +233,33 @@ $page_labels = array(
 		<span style="margin-left:12px;color:#666;line-height:30px;font-size:12px;">Cache clears automatically when you save. Use "Clear URL Cache" after moving a page to a new URL.</span>
 	</p>
 </form>
+
+<hr style="margin:24px 0;" />
+
+<h2 style="margin-top:0;">Host URLs on future events</h2>
+<?php echo $host_url_notice; ?>
+<?php $hl_future_hosts = Hostlinks_Page_URLs::future_host_url_status(); ?>
+<p>Replaces the Host URL on every event that starts today or later with the Marketing Ops event page plus that event's ID. Past events and deleted events stay as they are. Web / Sign-in URL is not changed.</p>
+<?php if ( ! $hl_future_hosts['ok'] ) : ?>
+	<p style="color:#d63638;"><?php echo esc_html( $hl_future_hosts['message'] ); ?></p>
+<?php else : ?>
+	<p>
+		<strong><?php echo (int) $hl_future_hosts['needs_update']; ?></strong>
+		future event<?php echo 1 === (int) $hl_future_hosts['needs_update'] ? '' : 's'; ?>
+		will be updated.
+		<?php echo (int) $hl_future_hosts['unchanged']; ?> already use this link.
+		Base page: <code><?php echo esc_html( $hl_future_hosts['base'] ); ?></code>
+	</p>
+	<form method="post">
+		<?php wp_nonce_field( 'hostlinks_replace_future_host_urls' ); ?>
+		<p>
+			<label>
+				<input type="checkbox" name="hostlinks_replace_future_host_urls_confirm" value="1">
+				Replace Host URLs on these future events
+			</label>
+		</p>
+		<p class="submit" style="margin-top:0;">
+			<button type="submit" name="hostlinks_replace_future_host_urls" class="button button-primary" <?php disabled( (int) $hl_future_hosts['needs_update'] < 1 ); ?>>Replace Host URLs</button>
+		</p>
+	</form>
+<?php endif; ?>

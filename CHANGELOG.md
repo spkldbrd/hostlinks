@@ -2,6 +2,13 @@
 
 ---
 
+## v2.11.73 — 2026-12-18
+
+### Calendar month totals
+- An event can be excluded from the monthly header totals. Its card still shows its own paid and free counts, and it is labeled "Excluded from monthly totals." Cvent sync and reports are unchanged.
+
+---
+
 ## v2.11.72 — 2026-12-15
 
 ### Host URL

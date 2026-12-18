@@ -146,6 +146,7 @@ if ( $mode !== 'edit' && isset( $_POST['hl_add_event_submit'] ) ) {
 	$eve_paid       = (int) ( $_POST['eve_paid']  ?? 0 );
 	$eve_free       = (int) ( $_POST['eve_free']  ?? 0 );
 	$eve_public_hide     = isset( $_POST['eve_public_hide'] ) ? 1 : 0;
+	$eve_exclude_month_totals = isset( $_POST['eve_exclude_month_totals'] ) ? 1 : 0;
 	$cvent_allow_private = isset( $_POST['cvent_allow_private'] ) ? 1 : 0;
 
 	// Date fields
@@ -255,6 +256,7 @@ if ( $mode !== 'edit' && isset( $_POST['hl_add_event_submit'] ) ) {
 		'eve_paid'        => $eve_paid,
 		'eve_free'        => $eve_free,
 		'eve_public_hide' => $eve_public_hide,
+		'eve_exclude_month_totals' => $eve_exclude_month_totals,
 		'eve_status'      => (int) ( $_POST['eve_status'] ?? 1 ),
 		'eve_start'       => $eve_start,
 		'eve_end'         => $eve_end,
@@ -406,6 +408,7 @@ if ( $mode === 'edit' && isset( $_POST['hl_edit_full_event'] ) ) {
 	$eve_paid      = (int) ( $_POST['eve_paid']  ?? 0 );
 	$eve_free      = (int) ( $_POST['eve_free']  ?? 0 );
 	$eve_public_hide     = isset( $_POST['eve_public_hide'] ) ? 1 : 0;
+	$eve_exclude_month_totals = isset( $_POST['eve_exclude_month_totals'] ) ? 1 : 0;
 	$cvent_allow_private = isset( $_POST['cvent_allow_private'] ) ? 1 : 0;
 	$eve_status          = (int) ( $_POST['eve_status'] ?? 1 );
 
@@ -492,6 +495,7 @@ if ( $mode === 'edit' && isset( $_POST['hl_edit_full_event'] ) ) {
 		'eve_paid'        => $eve_paid,
 		'eve_free'        => $eve_free,
 		'eve_public_hide'     => $eve_public_hide,
+		'eve_exclude_month_totals' => $eve_exclude_month_totals,
 		'cvent_allow_private' => $cvent_allow_private,
 		'eve_status'          => $eve_status,
 		'eve_start'           => $eve_start,
@@ -1055,6 +1059,16 @@ $us_states = [ 'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL',
 						<input type="checkbox" name="eve_public_hide" value="1"
 							<?php checked( 1, (int) ( $ev['eve_public_hide'] ?? 0 ) ); ?>>
 						Hide this event from the public-facing event list
+					</label>
+				</td>
+			</tr>
+			<tr>
+				<th style="padding:8px 12px;">Monthly totals</th>
+				<td style="padding:8px 12px;">
+					<label>
+						<input type="checkbox" name="eve_exclude_month_totals" value="1"
+							<?php checked( 1, (int) ( $ev['eve_exclude_month_totals'] ?? 0 ) ); ?>>
+						Exclude from monthly totals
 					</label>
 				</td>
 			</tr>

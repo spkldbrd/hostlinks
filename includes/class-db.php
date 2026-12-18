@@ -28,10 +28,24 @@ class Hostlinks_DB {
 		}
 	}
 
+	/**
+	 * Ensure eve_exclude_month_totals exists. Runs even when the stored DB
+	 * version is already current, so existing sites pick the column up.
+	 */
+	public static function ensure_exclude_month_totals_column() {
+		global $wpdb;
+		$tbl     = $wpdb->prefix . 'event_details_list';
+		$has_col = ! empty( $wpdb->get_col( $wpdb->prepare( "SHOW COLUMNS FROM `{$tbl}` LIKE %s", 'eve_exclude_month_totals' ) ) );
+		if ( ! $has_col ) {
+			$wpdb->query( "ALTER TABLE `{$tbl}` ADD `eve_exclude_month_totals` tinyint(1) NOT NULL DEFAULT 0" );
+		}
+	}
+
 	public static function maybe_upgrade() {
 		// Always self-heal the event_type_abbr column — cheap SHOW COLUMNS
 		// check, runs even when the stored DB version is already at target.
 		self::ensure_event_type_abbr_column();
+		self::ensure_exclude_month_totals_column();
 
 		$installed = get_option( 'hostlinks_db_version', '0' );
 		if ( ! version_compare( $installed, HOSTLINKS_DB_VERSION, '<' ) ) {
@@ -312,6 +326,7 @@ class Hostlinks_DB {
 			eve_web_url text NOT NULL,
 			eve_zoom_time varchar(50) NOT NULL DEFAULT '',
 			eve_public_hide tinyint(1) NOT NULL DEFAULT 0,
+			eve_exclude_month_totals tinyint(1) NOT NULL DEFAULT 0,
 			eve_instructor int(11) NOT NULL DEFAULT 0,
 			eve_tot_date varchar(100) NOT NULL DEFAULT '',
 			eve_status tinyint(1) NOT NULL DEFAULT 1,

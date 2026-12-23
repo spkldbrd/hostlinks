@@ -321,6 +321,16 @@ $ec_hint     = $ec_key_set ? ( '••••' . substr( $ec_settings['key'], -4 
 			<td><code>/instructors</code></td>
 			<td>List all active instructors (id + name). Use to validate instructor names before posting assignments.</td>
 		</tr>
+		<tr>
+			<td><code>GET</code></td>
+			<td><code>/events/{id}</code></td>
+			<td>One event with every field the edit-event form can save. Requires the <code>events</code> scope. Existing email-events keys cannot call this.</td>
+		</tr>
+		<tr>
+			<td><code>PATCH</code></td>
+			<td><code>/events/{id}</code></td>
+			<td>Update any subset of those fields. Omitted keys are left as they are. Same scope as GET. See the section below.</td>
+		</tr>
 	</tbody>
 </table>
 
@@ -417,6 +427,58 @@ $ec_hint     = $ec_key_set ? ( '••••' . substr( $ec_settings['key'], -4 
 			<td>
 				Default list excludes: Hide from Public, location flagged <code>| PRIVATE</code>, and marketer named “Private”.<br>
 				<code>detail=summary</code> (default) never returns host contacts, hotels, or shipping addresses.
+			</td>
+		</tr>
+	</tbody>
+</table>
+
+<?php /* ── GET/PATCH /events/{id} ──────────────────────────────────────────── */ ?>
+<h4 style="margin:0 0 6px;">GET / PATCH /events/{id}</h4>
+<p style="color:#555;margin-bottom:8px;">Read or update one saved event the same way the edit-event page does. Create a <strong>separate API key</strong> with only the <code>events</code> scope for new tools. Do not add this scope to keys already used by EmailCraft, n8n instructor assign, or the event-request workflow. Existing paths (<code>/email-events</code>, <code>/assign-instructor</code>, and the rest) are unchanged.</p>
+
+<table class="widefat striped" style="max-width:900px;margin-bottom:24px;">
+	<tbody>
+		<tr>
+			<th style="width:160px;">URL</th>
+			<td><code><?php echo esc_html( rest_url( 'hostlinks/v1/events/' ) ); ?>{id}</code></td>
+		</tr>
+		<tr>
+			<th>Request headers</th>
+			<td><code>Content-Type: application/json</code> (PATCH)<br><code>X-HL-Key: {key with events access}</code></td>
+		</tr>
+		<tr>
+			<th>PATCH body</th>
+			<td>Send only the fields to change. Unknown keys return HTTP 400. Add <code>"dry_run": true</code> to preview without writing (safer than turning on global API Test Mode, which also dry-runs the other write endpoints).</td>
+		</tr>
+		<tr>
+			<th>Writable fields</th>
+			<td>
+				<code>location</code> · <code>start</code> · <code>end</code> · <code>type</code> / <code>type_id</code> ·
+				<code>marketer</code> / <code>marketer_id</code> · <code>instructor</code> / <code>instructor_id</code> ·
+				<code>is_zoom</code> · <code>zoom_time</code> · <code>paid</code> · <code>free</code> ·
+				<code>status</code> (<code>active</code> / <code>inactive</code> / <code>deleted</code> or 1 / 0 / 2) ·
+				<code>hide_from_public</code> · <code>exclude_month_totals</code> · <code>cvent_allow_private</code> ·
+				<code>host_url</code> · <code>roster_url</code> · <code>reg_url</code> · <code>web_url</code> · <code>email_url</code> ·
+				<code>host_name</code> · <code>displayed_as</code> · <code>venue_name</code> ·
+				<code>street_address_1/2/3</code> · <code>city</code> · <code>state</code> · <code>zip_code</code> ·
+				<code>max_attendees</code> · <code>special_instructions</code> · <code>parking_file_url</code> · <code>custom_email_intro</code> ·
+				<code>host_contacts</code> (array) · <code>hotels</code> (array) · <code>shipping</code> (object; nested keys are also partial; <code>null</code> clears shipping)
+			</td>
+		</tr>
+		<tr>
+			<th>Read-only</th>
+			<td><code>id</code> · <code>dates_display</code> · <code>venue_address</code> · <code>is_private</code> · <code>cvent_id</code> · <code>cvent_title</code>. Cvent match metadata is not writable. An empty <code>host_url</code> still auto-fills the Marketing Ops event page, same as the form.</td>
+		</tr>
+		<tr>
+			<th>Example PATCH</th>
+			<td>
+<pre style="background:#f6f7f7;padding:10px 14px;border-radius:4px;font-size:12px;overflow-x:auto;">{
+  "host_name": "City of Tampa",
+  "city": "Tampa",
+  "state": "FL",
+  "venue_name": "Tampa Convention Center",
+  "instructor": "Ericka"
+}</pre>
 			</td>
 		</tr>
 	</tbody>
@@ -785,3 +847,13 @@ Email text:
 <p style="color:#555;margin-top:8px;">List all instructors:</p>
 <pre style="background:#f6f7f7;padding:12px 16px;border-radius:4px;font-size:12px;overflow-x:auto;max-width:900px;">curl -s "<?php echo esc_html( rest_url( 'hostlinks/v1/instructors' ) ); ?>" \
   -H "X-HL-Key: YOUR-KEY-HERE" | python3 -m json.tool</pre>
+
+<p style="font-weight:600;margin:12px 0 4px;">Read one event (needs an events-scoped key):</p>
+<pre style="background:#f6f7f7;padding:12px 16px;border-radius:4px;font-size:12px;overflow-x:auto;max-width:900px;">curl -s "<?php echo esc_html( rest_url( 'hostlinks/v1/events/791' ) ); ?>" \
+  -H "X-HL-Key: YOUR-KEY-HERE" | python3 -m json.tool</pre>
+<p style="font-weight:600;margin:12px 0 4px;">Update fields on that event:</p>
+<pre style="background:#f6f7f7;padding:12px 16px;border-radius:4px;font-size:12px;overflow-x:auto;max-width:900px;">curl -s -X PATCH \
+  "<?php echo esc_html( rest_url( 'hostlinks/v1/events/791' ) ); ?>" \
+  -H "Content-Type: application/json" \
+  -H "X-HL-Key: YOUR-KEY-HERE" \
+  -d '{"host_name":"City of Tampa","city":"Tampa","state":"FL","dry_run":true}' | python3 -m json.tool</pre>

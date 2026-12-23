@@ -2,6 +2,13 @@
 
 ---
 
+## v2.11.74 — 2026-12-22
+
+### Event edit API
+- New `GET` and `PATCH /wp-json/hostlinks/v1/events/{id}` update any field the edit-event form can save. Existing endpoints and key scopes are unchanged. Grant the new `events` scope only to keys meant for this.
+
+---
+
 ## v2.11.73 — 2026-12-18
 
 ### Calendar month totals

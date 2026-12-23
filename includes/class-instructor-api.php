@@ -11,6 +11,8 @@
  *   GET  /upcoming-events        — list upcoming events with current instructor
  *   GET  /email-events           — upcoming events as email merge-field JSON
  *   GET  /instructors            — list all active instructors
+ *   GET  /events/{id}            — one event, all edit-page fields
+ *   PATCH /events/{id}           — update any subset of those fields
  *
  * Auth: every request must include the header
  *   X-HL-Key: {one of the labeled keys from Settings → Automation API}
@@ -119,6 +121,35 @@ class Hostlinks_Instructor_API {
 			'callback'            => array( static::class, 'get_instructors' ),
 			'permission_callback' => array( static::class, 'check_api_key' ),
 		) );
+
+		register_rest_route( self::NAMESPACE, '/events/(?P<id>\d+)', array(
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( static::class, 'get_event' ),
+				'permission_callback' => array( static::class, 'check_api_key' ),
+				'args'                => array(
+					'id' => array(
+						'description' => 'Hostlinks event id (eve_id).',
+						'type'        => 'integer',
+						'minimum'     => 1,
+						'required'    => true,
+					),
+				),
+			),
+			array(
+				'methods'             => 'PATCH',
+				'callback'            => array( static::class, 'patch_event' ),
+				'permission_callback' => array( static::class, 'check_api_key' ),
+				'args'                => array(
+					'id' => array(
+						'description' => 'Hostlinks event id (eve_id).',
+						'type'        => 'integer',
+						'minimum'     => 1,
+						'required'    => true,
+					),
+				),
+			),
+		) );
 	}
 
 	// ── Auth ─────────────────────────────────────────────────────────────────
@@ -137,6 +168,7 @@ class Hostlinks_Instructor_API {
 			'upcoming-events'      => 'GET /upcoming-events — instructor check list',
 			'email-events'         => 'GET /email-events — email merge fields',
 			'instructors'          => 'GET /instructors — instructor names',
+			'events'               => 'GET/PATCH /events/{id} — read and update one event',
 		);
 	}
 
@@ -412,10 +444,14 @@ class Hostlinks_Instructor_API {
 	private static function request_scope( WP_REST_Request $request ): string {
 		$route  = (string) $request->get_route();
 		$prefix = '/' . self::NAMESPACE . '/';
-		if ( strpos( $route, $prefix ) === 0 ) {
-			return trim( substr( $route, strlen( $prefix ) ), '/' );
+		$rest   = ( strpos( $route, $prefix ) === 0 )
+			? trim( substr( $route, strlen( $prefix ) ), '/' )
+			: trim( $route, '/' );
+		$slash = strpos( $rest, '/' );
+		if ( false !== $slash ) {
+			return substr( $rest, 0, $slash );
 		}
-		return trim( $route, '/' );
+		return $rest;
 	}
 
 	private static function touch_last_used( string $id ): void {
@@ -823,6 +859,573 @@ class Hostlinks_Instructor_API {
 	private static function is_valid_ymd( string $date ): bool {
 		$d = DateTime::createFromFormat( 'Y-m-d', $date );
 		return $d && $d->format( 'Y-m-d' ) === $date;
+	}
+
+	// ── GET /events/{id} ─────────────────────────────────────────────────────
+
+	/**
+	 * One event with every field the edit-event form can save.
+	 */
+	public static function get_event( WP_REST_Request $request ): WP_REST_Response {
+		$eve_id = (int) $request['id'];
+		$row    = self::load_event_row( $eve_id );
+		if ( ! $row ) {
+			return new WP_REST_Response( array( 'error' => 'Event not found.' ), 404 );
+		}
+		return new WP_REST_Response( self::format_editable_event( $row ), 200 );
+	}
+
+	// ── PATCH /events/{id} ───────────────────────────────────────────────────
+
+	/**
+	 * Partial update. Only keys present in the JSON body are written.
+	 * Matches the edit-event form. Unknown keys (except dry_run) return 400.
+	 */
+	public static function patch_event( WP_REST_Request $request ): WP_REST_Response {
+		global $wpdb;
+
+		$eve_id = (int) $request['id'];
+		$row    = self::load_event_row( $eve_id );
+		if ( ! $row ) {
+			return new WP_REST_Response( array( 'error' => 'Event not found.' ), 404 );
+		}
+
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			$body = array();
+		}
+		$dry_run = self::is_dry_run( $body );
+		unset( $body['dry_run'], $body['id'] );
+
+		if ( empty( $body ) ) {
+			return new WP_REST_Response( array( 'error' => 'No fields to update.' ), 400 );
+		}
+
+		$allowed = array(
+			'location', 'start', 'end', 'type', 'type_id', 'marketer', 'marketer_id',
+			'instructor', 'instructor_id', 'is_zoom', 'zoom_time', 'paid', 'free',
+			'status', 'hide_from_public', 'exclude_month_totals', 'cvent_allow_private',
+			'host_url', 'roster_url', 'reg_url', 'web_url', 'email_url',
+			'host_name', 'displayed_as', 'venue_name',
+			'street_address_1', 'street_address_2', 'street_address_3',
+			'city', 'state', 'zip_code',
+			'max_attendees', 'special_instructions', 'parking_file_url', 'custom_email_intro',
+			'host_contacts', 'hotels', 'shipping',
+		);
+
+		$unknown = array();
+		foreach ( array_keys( $body ) as $key ) {
+			if ( ! in_array( $key, $allowed, true ) ) {
+				$unknown[] = $key;
+			}
+		}
+		if ( $unknown ) {
+			return new WP_REST_Response(
+				array(
+					'error'        => 'Unknown field(s): ' . implode( ', ', $unknown ) . '.',
+					'allowed'      => $allowed,
+				),
+				400
+			);
+		}
+
+		$set    = array();
+		$errors = array();
+
+		$simple_text = array(
+			'location'         => 'eve_location',
+			'zoom_time'        => 'eve_zoom_time',
+			'host_name'        => 'host_name',
+			'displayed_as'     => 'displayed_as',
+			'venue_name'       => 'location_name',
+			'street_address_1' => 'street_address_1',
+			'street_address_2' => 'street_address_2',
+			'street_address_3' => 'street_address_3',
+			'city'             => 'city',
+			'state'            => 'state',
+			'zip_code'         => 'zip_code',
+		);
+		foreach ( $simple_text as $api => $col ) {
+			if ( array_key_exists( $api, $body ) ) {
+				$set[ $col ] = sanitize_text_field( (string) $body[ $api ] );
+			}
+		}
+
+		$textareas = array(
+			'special_instructions' => 'special_instructions',
+			'custom_email_intro'   => 'custom_email_intro',
+		);
+		foreach ( $textareas as $api => $col ) {
+			if ( array_key_exists( $api, $body ) ) {
+				$set[ $col ] = sanitize_textarea_field( (string) $body[ $api ] );
+			}
+		}
+
+		$urls = array(
+			'host_url'         => 'eve_host_url',
+			'roster_url'       => 'eve_roster_url',
+			'reg_url'          => 'eve_trainer_url',
+			'web_url'          => 'eve_web_url',
+			'email_url'        => 'eve_email_url',
+			'parking_file_url' => 'parking_file_url',
+		);
+		foreach ( $urls as $api => $col ) {
+			if ( array_key_exists( $api, $body ) ) {
+				$set[ $col ] = esc_url_raw( trim( (string) $body[ $api ] ) );
+			}
+		}
+
+		if ( array_key_exists( 'start', $body ) ) {
+			$start = trim( (string) $body['start'] );
+			if ( ! self::is_valid_ymd( $start ) ) {
+				$errors[] = 'start must be YYYY-MM-DD.';
+			} else {
+				$set['eve_start'] = $start;
+			}
+		}
+		if ( array_key_exists( 'end', $body ) ) {
+			$end = trim( (string) $body['end'] );
+			if ( ! self::is_valid_ymd( $end ) ) {
+				$errors[] = 'end must be YYYY-MM-DD.';
+			} else {
+				$set['eve_end'] = $end;
+			}
+		}
+
+		if ( array_key_exists( 'is_zoom', $body ) ) {
+			$set['eve_zoom'] = ! empty( $body['is_zoom'] ) ? 'yes' : '';
+		}
+
+		if ( array_key_exists( 'paid', $body ) ) {
+			if ( ! is_numeric( $body['paid'] ) ) {
+				$errors[] = 'paid must be a number.';
+			} else {
+				$set['eve_paid'] = max( 0, (int) $body['paid'] );
+			}
+		}
+		if ( array_key_exists( 'free', $body ) ) {
+			if ( ! is_numeric( $body['free'] ) ) {
+				$errors[] = 'free must be a number.';
+			} else {
+				$set['eve_free'] = max( 0, (int) $body['free'] );
+			}
+		}
+
+		if ( array_key_exists( 'status', $body ) ) {
+			$status = self::parse_event_status( $body['status'] );
+			if ( $status === null ) {
+				$errors[] = 'status must be active, inactive, deleted, or 1/0/2.';
+			} else {
+				$set['eve_status'] = $status;
+			}
+		}
+
+		foreach ( array(
+			'hide_from_public'     => 'eve_public_hide',
+			'exclude_month_totals' => 'eve_exclude_month_totals',
+			'cvent_allow_private'  => 'cvent_allow_private',
+		) as $api => $col ) {
+			if ( array_key_exists( $api, $body ) ) {
+				$set[ $col ] = ! empty( $body[ $api ] ) ? 1 : 0;
+			}
+		}
+
+		if ( array_key_exists( 'max_attendees', $body ) ) {
+			$raw = $body['max_attendees'];
+			if ( $raw === null || $raw === '' ) {
+				$set['max_attendees'] = null;
+			} elseif ( ! is_numeric( $raw ) ) {
+				$errors[] = 'max_attendees must be a number or null.';
+			} else {
+				$set['max_attendees'] = max( 1, (int) $raw );
+			}
+		}
+
+		if ( array_key_exists( 'type', $body ) || array_key_exists( 'type_id', $body ) ) {
+			$raw = array_key_exists( 'type_id', $body ) ? $body['type_id'] : $body['type'];
+			$resolved = self::resolve_lookup(
+				$raw,
+				$wpdb->prefix . 'event_type',
+				'event_type_id',
+				'event_type_name',
+				'event_type_status = 1',
+				'event_type_abbr'
+			);
+			if ( ! $resolved ) {
+				$errors[] = 'type not found: ' . ( is_scalar( $raw ) ? (string) $raw : json_encode( $raw ) );
+			} else {
+				$set['eve_type'] = $resolved;
+			}
+		}
+
+		if ( array_key_exists( 'marketer', $body ) || array_key_exists( 'marketer_id', $body ) ) {
+			$raw = array_key_exists( 'marketer_id', $body ) ? $body['marketer_id'] : $body['marketer'];
+			$resolved = self::resolve_lookup(
+				$raw,
+				$wpdb->prefix . 'event_marketer',
+				'event_marketer_id',
+				'event_marketer_name',
+				'event_marketer_status = 1'
+			);
+			if ( ! $resolved ) {
+				$errors[] = 'marketer not found: ' . ( is_scalar( $raw ) ? (string) $raw : json_encode( $raw ) );
+			} else {
+				$set['eve_marketer'] = $resolved;
+			}
+		}
+
+		if ( array_key_exists( 'instructor', $body ) || array_key_exists( 'instructor_id', $body ) ) {
+			$raw = array_key_exists( 'instructor_id', $body ) ? $body['instructor_id'] : $body['instructor'];
+			if ( $raw === '' || $raw === null || ( is_string( $raw ) && strtoupper( trim( $raw ) ) === 'TBA' ) ) {
+				$set['eve_instructor'] = 0;
+			} else {
+				$resolved = self::resolve_lookup(
+					$raw,
+					$wpdb->prefix . 'event_instructor',
+					'event_instructor_id',
+					'event_instructor_name',
+					'event_instructor_status = 1'
+				);
+				if ( ! $resolved ) {
+					$errors[] = 'instructor not found: ' . ( is_scalar( $raw ) ? (string) $raw : json_encode( $raw ) );
+				} else {
+					$set['eve_instructor'] = $resolved;
+				}
+			}
+		}
+
+		if ( array_key_exists( 'host_contacts', $body ) ) {
+			if ( ! is_array( $body['host_contacts'] ) ) {
+				$errors[] = 'host_contacts must be an array.';
+			} else {
+				$set['host_contacts'] = wp_json_encode( self::sanitize_host_contacts( $body['host_contacts'] ) );
+			}
+		}
+
+		if ( array_key_exists( 'hotels', $body ) ) {
+			if ( ! is_array( $body['hotels'] ) ) {
+				$errors[] = 'hotels must be an array.';
+			} else {
+				$set['hotels'] = wp_json_encode( self::sanitize_hotels( $body['hotels'] ) );
+			}
+		}
+
+		if ( array_key_exists( 'shipping', $body ) ) {
+			if ( $body['shipping'] === null ) {
+				$set['ship_name']      = '';
+				$set['ship_email']     = '';
+				$set['ship_phone']     = '';
+				$set['ship_address_1'] = '';
+				$set['ship_address_2'] = '';
+				$set['ship_address_3'] = '';
+				$set['ship_city']      = '';
+				$set['ship_state']     = '';
+				$set['ship_zip']       = '';
+				$set['ship_workbooks'] = null;
+				$set['ship_notes']     = '';
+			} elseif ( ! is_array( $body['shipping'] ) ) {
+				$errors[] = 'shipping must be an object or null.';
+			} else {
+				$ship = $body['shipping'];
+				$map  = array(
+					'name'      => array( 'ship_name', 'text' ),
+					'email'     => array( 'ship_email', 'email' ),
+					'phone'     => array( 'ship_phone', 'text' ),
+					'address_1' => array( 'ship_address_1', 'text' ),
+					'address_2' => array( 'ship_address_2', 'text' ),
+					'address_3' => array( 'ship_address_3', 'text' ),
+					'city'      => array( 'ship_city', 'text' ),
+					'state'     => array( 'ship_state', 'text' ),
+					'zip'       => array( 'ship_zip', 'text' ),
+					'notes'     => array( 'ship_notes', 'textarea' ),
+				);
+				foreach ( $map as $api => $spec ) {
+					if ( ! array_key_exists( $api, $ship ) ) {
+						continue;
+					}
+					[ $col, $kind ] = $spec;
+					if ( 'email' === $kind ) {
+						$set[ $col ] = sanitize_email( (string) $ship[ $api ] );
+					} elseif ( 'textarea' === $kind ) {
+						$set[ $col ] = sanitize_textarea_field( (string) $ship[ $api ] );
+					} else {
+						$set[ $col ] = sanitize_text_field( (string) $ship[ $api ] );
+					}
+				}
+				if ( array_key_exists( 'workbooks', $ship ) ) {
+					$w = $ship['workbooks'];
+					if ( $w === null || $w === '' ) {
+						$set['ship_workbooks'] = null;
+					} elseif ( ! is_numeric( $w ) ) {
+						$errors[] = 'shipping.workbooks must be a number or null.';
+					} else {
+						$set['ship_workbooks'] = max( 0, (int) $w );
+					}
+				}
+			}
+		}
+
+		if ( $errors ) {
+			return new WP_REST_Response( array( 'error' => implode( ' ', $errors ) ), 400 );
+		}
+
+		if ( isset( $set['eve_start'] ) || isset( $set['eve_end'] ) ) {
+			$start = $set['eve_start'] ?? (string) ( $row['eve_start'] ?? '' );
+			$end   = $set['eve_end'] ?? (string) ( $row['eve_end'] ?? $start );
+			if ( $end === '' ) {
+				$end = $start;
+			}
+			$set['eve_tot_date'] = ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $start ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $end ) )
+				? ( str_replace( '-', '/', $start ) . ' - ' . str_replace( '-', '/', $end ) )
+				: '';
+		}
+
+		if ( array_key_exists( 'eve_host_url', $set ) && $set['eve_host_url'] === '' ) {
+			$auto = Hostlinks_Page_URLs::host_url_for_event( $eve_id );
+			if ( $auto !== '' ) {
+				$set['eve_host_url'] = $auto;
+			}
+		}
+
+		$table = $wpdb->prefix . 'event_details_list';
+
+		if ( $dry_run ) {
+			return new WP_REST_Response(
+				array(
+					'dry_run'     => true,
+					'notice'      => 'DRY RUN — no database writes performed.',
+					'id'          => $eve_id,
+					'would_write' => $set,
+					'event'       => self::format_editable_event( $row ),
+				),
+				200
+			);
+		}
+
+		$updated = $wpdb->update( $table, $set, array( 'eve_id' => $eve_id ) );
+		if ( false === $updated ) {
+			return new WP_REST_Response(
+				array( 'error' => $wpdb->last_error ? $wpdb->last_error : 'Update failed.' ),
+				500
+			);
+		}
+
+		do_action( 'hostlinks_event_updated', $eve_id );
+		if ( class_exists( 'HMO_REST', false ) && is_callable( array( 'HMO_REST', 'flush_public_events_cache' ) ) ) {
+			HMO_REST::flush_public_events_cache();
+		}
+
+		$fresh = self::load_event_row( $eve_id );
+		return new WP_REST_Response(
+			array(
+				'updated' => true,
+				'id'      => $eve_id,
+				'written' => array_keys( $set ),
+				'event'   => $fresh ? self::format_editable_event( $fresh ) : null,
+			),
+			200
+		);
+	}
+
+	/** @return array<string, mixed>|null */
+	private static function load_event_row( int $eve_id ): ?array {
+		global $wpdb;
+		if ( $eve_id < 1 ) {
+			return null;
+		}
+		$edl  = $wpdb->prefix . 'event_details_list';
+		$inst = $wpdb->prefix . 'event_instructor';
+		$mktr = $wpdb->prefix . 'event_marketer';
+		$typ  = $wpdb->prefix . 'event_type';
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT e.*,
+				        t.event_type_name AS type_name, t.event_type_abbr AS type_abbr,
+				        m.event_marketer_name AS marketer_name, m.marketer_email AS marketer_email,
+				        i.event_instructor_name AS instructor_name
+				 FROM `{$edl}` e
+				 LEFT JOIN `{$typ}` t ON t.event_type_id = e.eve_type
+				 LEFT JOIN `{$mktr}` m ON m.event_marketer_id = e.eve_marketer
+				 LEFT JOIN `{$inst}` i ON i.event_instructor_id = e.eve_instructor
+				 WHERE e.eve_id = %d",
+				$eve_id
+			),
+			ARRAY_A
+		);
+
+		return is_array( $row ) ? $row : null;
+	}
+
+	/** Full edit-page field set for one event. */
+	private static function format_editable_event( array $r ): array {
+		$status_id = (int) ( $r['eve_status'] ?? 1 );
+		$status    = array( 1 => 'active', 0 => 'inactive', 2 => 'deleted' )[ $status_id ] ?? 'active';
+
+		return array(
+			'id'                   => (int) $r['eve_id'],
+			'location'             => (string) ( $r['eve_location'] ?? '' ),
+			'start'                => (string) ( $r['eve_start'] ?? '' ),
+			'end'                  => (string) ( $r['eve_end'] ?? '' ),
+			'dates_display'        => self::format_dates_display( (string) ( $r['eve_start'] ?? '' ), (string) ( $r['eve_end'] ?? '' ) ),
+			'type'                 => (string) ( $r['type_name'] ?? '' ),
+			'type_abbr'            => (string) ( $r['type_abbr'] ?? '' ),
+			'type_id'              => (int) ( $r['eve_type'] ?? 0 ),
+			'marketer'             => (string) ( $r['marketer_name'] ?? '' ),
+			'marketer_email'       => (string) ( $r['marketer_email'] ?? '' ),
+			'marketer_id'          => (int) ( $r['eve_marketer'] ?? 0 ),
+			'instructor'           => $r['instructor_name'] ? (string) $r['instructor_name'] : 'TBA',
+			'instructor_id'        => (int) ( $r['eve_instructor'] ?? 0 ),
+			'is_zoom'              => ( strtolower( trim( (string) ( $r['eve_zoom'] ?? '' ) ) ) === 'yes' ),
+			'zoom_time'            => (string) ( $r['eve_zoom_time'] ?? '' ),
+			'paid'                 => (int) ( $r['eve_paid'] ?? 0 ),
+			'free'                 => (int) ( $r['eve_free'] ?? 0 ),
+			'status'               => $status,
+			'hide_from_public'     => (int) ( $r['eve_public_hide'] ?? 0 ) === 1,
+			'exclude_month_totals' => (int) ( $r['eve_exclude_month_totals'] ?? 0 ) === 1,
+			'cvent_allow_private'  => (int) ( $r['cvent_allow_private'] ?? 0 ) === 1,
+			'host_url'             => (string) ( $r['eve_host_url'] ?? '' ),
+			'roster_url'           => (string) ( $r['eve_roster_url'] ?? '' ),
+			'reg_url'              => (string) ( $r['eve_trainer_url'] ?? '' ),
+			'web_url'              => (string) ( $r['eve_web_url'] ?? '' ),
+			'email_url'            => (string) ( $r['eve_email_url'] ?? '' ),
+			'host_name'            => (string) ( $r['host_name'] ?? '' ),
+			'displayed_as'         => (string) ( $r['displayed_as'] ?? '' ),
+			'venue_name'           => (string) ( $r['location_name'] ?? '' ),
+			'street_address_1'     => (string) ( $r['street_address_1'] ?? '' ),
+			'street_address_2'     => (string) ( $r['street_address_2'] ?? '' ),
+			'street_address_3'     => (string) ( $r['street_address_3'] ?? '' ),
+			'city'                 => (string) ( $r['city'] ?? '' ),
+			'state'                => (string) ( $r['state'] ?? '' ),
+			'zip_code'             => (string) ( $r['zip_code'] ?? '' ),
+			'venue_address'        => self::format_venue_address( $r ),
+			'max_attendees'        => isset( $r['max_attendees'] ) && $r['max_attendees'] !== '' && $r['max_attendees'] !== null
+				? (int) $r['max_attendees'] : null,
+			'special_instructions' => (string) ( $r['special_instructions'] ?? '' ),
+			'parking_file_url'     => (string) ( $r['parking_file_url'] ?? '' ),
+			'custom_email_intro'   => (string) ( $r['custom_email_intro'] ?? '' ),
+			'host_contacts'        => self::decode_json_array( $r['host_contacts'] ?? '' ),
+			'hotels'               => self::decode_json_array( $r['hotels'] ?? '' ),
+			'shipping'             => array(
+				'name'      => (string) ( $r['ship_name'] ?? '' ),
+				'email'     => (string) ( $r['ship_email'] ?? '' ),
+				'phone'     => (string) ( $r['ship_phone'] ?? '' ),
+				'address_1' => (string) ( $r['ship_address_1'] ?? '' ),
+				'address_2' => (string) ( $r['ship_address_2'] ?? '' ),
+				'address_3' => (string) ( $r['ship_address_3'] ?? '' ),
+				'city'      => (string) ( $r['ship_city'] ?? '' ),
+				'state'     => (string) ( $r['ship_state'] ?? '' ),
+				'zip'       => (string) ( $r['ship_zip'] ?? '' ),
+				'workbooks' => isset( $r['ship_workbooks'] ) && $r['ship_workbooks'] !== '' && $r['ship_workbooks'] !== null
+					? (int) $r['ship_workbooks'] : null,
+				'notes'     => (string) ( $r['ship_notes'] ?? '' ),
+			),
+			'is_private'           => self::event_is_private( $r ),
+			'cvent_id'             => (string) ( $r['cvent_event_id'] ?? '' ),
+			'cvent_title'          => (string) ( $r['cvent_event_title'] ?? '' ),
+		);
+	}
+
+	private static function parse_event_status( $raw ): ?int {
+		if ( is_int( $raw ) || ( is_string( $raw ) && is_numeric( $raw ) ) ) {
+			$n = (int) $raw;
+			return in_array( $n, array( 0, 1, 2 ), true ) ? $n : null;
+		}
+		$map = array(
+			'active'   => 1,
+			'inactive' => 0,
+			'deleted'  => 2,
+		);
+		$key = strtolower( trim( (string) $raw ) );
+		return $map[ $key ] ?? null;
+	}
+
+	/**
+	 * Resolve a type/marketer/instructor value that may be an id or a name.
+	 */
+	private static function resolve_lookup( $raw, string $table, string $id_col, string $name_col, string $active_sql, string $abbr_col = '' ): ?int {
+		global $wpdb;
+		if ( is_int( $raw ) || ( is_string( $raw ) && ctype_digit( trim( $raw ) ) ) ) {
+			$id = (int) $raw;
+			if ( $id < 1 ) {
+				return null;
+			}
+			$found = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT `{$id_col}` FROM `{$table}` WHERE `{$id_col}` = %d AND {$active_sql}",
+					$id
+				)
+			);
+			return $found ? (int) $found : null;
+		}
+
+		$name = strtolower( trim( (string) $raw ) );
+		if ( $name === '' ) {
+			return null;
+		}
+
+		$sql  = "SELECT `{$id_col}` FROM `{$table}` WHERE {$active_sql} AND LOWER( TRIM( `{$name_col}` ) ) = %s";
+		$args = array( $name );
+		if ( $abbr_col !== '' ) {
+			$sql   .= " OR ( {$active_sql} AND LOWER( TRIM( `{$abbr_col}` ) ) = %s )";
+			$args[] = $name;
+		}
+		$sql .= ' LIMIT 1';
+
+		$found = $wpdb->get_var( $wpdb->prepare( $sql, ...$args ) );
+		return $found ? (int) $found : null;
+	}
+
+	private static function sanitize_host_contacts( array $contacts ): array {
+		$out = array();
+		foreach ( $contacts as $c ) {
+			if ( ! is_array( $c ) ) {
+				continue;
+			}
+			$name = sanitize_text_field( (string) ( $c['name'] ?? '' ) );
+			if ( $name === '' ) {
+				continue;
+			}
+			$phone  = sanitize_text_field( (string) ( $c['phone'] ?? '' ) );
+			$phone2 = sanitize_text_field( (string) ( $c['phone2'] ?? '' ) );
+			if ( class_exists( 'Hostlinks_Event_Request', false ) ) {
+				$phone  = Hostlinks_Event_Request::normalize_phone( $phone );
+				$phone2 = Hostlinks_Event_Request::normalize_phone( $phone2 );
+			}
+			$out[] = array(
+				'name'             => $name,
+				'agency'           => sanitize_text_field( (string) ( $c['agency'] ?? '' ) ),
+				'title'            => sanitize_text_field( (string) ( $c['title'] ?? '' ) ),
+				'email'            => sanitize_email( (string) ( $c['email'] ?? '' ) ),
+				'phone'            => $phone,
+				'phone2'           => $phone2,
+				'cc_on_alerts'     => ! empty( $c['cc_on_alerts'] ),
+				'include_in_email' => array_key_exists( 'include_in_email', $c ) ? ! empty( $c['include_in_email'] ) : true,
+				'dnl_phone'        => ! empty( $c['dnl_phone'] ),
+				'dnl_phone2'       => ! empty( $c['dnl_phone2'] ),
+			);
+		}
+		return $out;
+	}
+
+	private static function sanitize_hotels( array $hotels ): array {
+		$out = array();
+		foreach ( $hotels as $h ) {
+			if ( ! is_array( $h ) ) {
+				continue;
+			}
+			$name = sanitize_text_field( (string) ( $h['name'] ?? '' ) );
+			if ( $name === '' ) {
+				continue;
+			}
+			$out[] = array(
+				'name'    => $name,
+				'phone'   => sanitize_text_field( (string) ( $h['phone'] ?? '' ) ),
+				'address' => sanitize_text_field( (string) ( $h['address'] ?? '' ) ),
+				'url'     => esc_url_raw( trim( (string) ( $h['url'] ?? '' ) ) ),
+			);
+		}
+		return $out;
 	}
 
 	// ── GET /upcoming-events ─────────────────────────────────────────────────
